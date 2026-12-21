@@ -1,69 +1,77 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+import { useState } from "react";
+
+type Result = {
+  facts: Record<string, string | number>;
+  closes: number[];
+  analysis: string;
+};
 
 export default function Home() {
+  const [symbol, setSymbol] = useState("AAPL");
+  const [res, setRes] = useState<Result>();
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function go() {
+    setBusy(true);
+    setErr("");
+    setRes(undefined);
+    const r = await fetch("/api/analyze", {
+      method: "POST",
+      body: JSON.stringify({ symbol }),
+    });
+    const j = await r.json();
+    r.ok ? setRes(j) : setErr(j.error);
+    setBusy(false);
+  }
+
+  const pts =
+    res &&
+    (() => {
+      const lo = Math.min(...res.closes),
+        hi = Math.max(...res.closes);
+      return res.closes
+        .map(
+          (c, i) =>
+            `${(i / (res.closes.length - 1)) * 600},${100 - ((c - lo) / (hi - lo || 1)) * 100}`,
+        )
+        .join(" ");
+    })();
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main
+      style={{
+        maxWidth: 680,
+        margin: "2rem auto",
+        padding: "0 1rem",
+        fontFamily: "system-ui",
+      }}
+    >
+      <h1>AI Stock Analyzer</h1>
+      <input
+        value={symbol}
+        onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+        aria-label="Ticker symbol"
+      />
+      <button onClick={go} disabled={busy}>
+        {busy ? "Analyzing…" : "Analyze"}
+      </button>
+      {err && <p role="alert">{err}</p>}
+      {res && (
+        <>
+          <svg
+            viewBox="0 0 600 100"
+            width="100%"
+            role="img"
+            aria-label={`${res.facts.symbol} 120-day close`}
           >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <polyline points={pts} fill="none" stroke="currentColor" />
+          </svg>
+          <pre style={{ whiteSpace: "pre-wrap" }}>{res.analysis}</pre>
+          <small>Not financial advice. Data: Alpha Vantage.</small>
+        </>
+      )}
+    </main>
   );
 }
